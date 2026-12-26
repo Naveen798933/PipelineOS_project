@@ -5,6 +5,7 @@ import { User } from '../models/User';
 import { AppError } from '../middlewares/errorHandler';
 import { ITokenPayload } from '../utils/token';
 import { Types } from 'mongoose';
+import { csvCell } from '../utils/records';
 
 export class ReportService {
   async getSalesAnalytics(user: ITokenPayload) {
@@ -127,10 +128,7 @@ export class ReportService {
     const csvRows = [headers.join(',')];
 
     for (const row of data) {
-      const values = headers.map((header) => {
-        const escaped = ('' + (row[header] || '')).replace(/"/g, '\\"');
-        return `"${escaped}"`;
-      });
+      const values = headers.map((header) => csvCell(row[header]));
       csvRows.push(values.join(','));
     }
 

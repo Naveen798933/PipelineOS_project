@@ -4,6 +4,7 @@ import { AppError } from '../middlewares/errorHandler';
 import { ITokenPayload } from '../utils/token';
 import { logActivity } from './activityService';
 import { Types } from 'mongoose';
+import { refId, pageSize } from '../utils/records';
 import { UserRepository } from '../repositories/userRepository';
 
 const customerRepository = new CustomerRepository();
@@ -30,7 +31,7 @@ export class CustomerService {
   async getCustomers(user: ITokenPayload, query: any) {
     const filter = this.buildQueryFilter(user, query);
     const page = Math.max(1, parseInt(query.page) || 1);
-    const limit = Math.max(1, parseInt(query.limit) || 10);
+    const limit = pageSize(query.limit, 10);
     const skip = (page - 1) * limit;
 
     const { customers, total } = await customerRepository.findAndCount(filter, skip, limit);
@@ -52,7 +53,7 @@ export class CustomerService {
       throw new AppError('Customer not found', 404);
     }
 
-    if (user.role === 'Sales Executive' && customer.assignedTo?.toString() !== user.id) {
+    if (user.role === 'Sales Executive' && refId(customer.assignedTo) !== user.id) {
       throw new AppError('Forbidden. You do not own this resource.', 403);
     }
 
@@ -60,6 +61,7 @@ export class CustomerService {
   }
 
   async createCustomer(user: ITokenPayload, data: Partial<ICustomer>) {
+    if (user.role === 'Sales Executive') data = { ...data, assignedTo: new Types.ObjectId(user.id) };
     const existing = await customerRepository.findAndCount({ company: data.company }, 0, 1);
     if (existing.total > 0) {
       throw new AppError('Customer with this company name already exists', 400);
@@ -92,6 +94,7 @@ export class CustomerService {
   }
 
   async updateCustomer(user: ITokenPayload, id: string, updateData: Partial<ICustomer>) {
+    if (user.role === 'Sales Executive' && updateData.assignedTo && refId(updateData.assignedTo) !== user.id) throw new AppError('You cannot reassign this resource', 403);
     const customer = await this.getCustomer(user, id);
 
     const currentUserRecord = await userRepository.findById(user.id);

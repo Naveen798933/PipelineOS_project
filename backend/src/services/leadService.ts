@@ -5,6 +5,7 @@ import { ITokenPayload } from '../utils/token';
 import { logActivity } from './activityService';
 import { createNotification } from './notificationService';
 import { Types } from 'mongoose';
+import { refId, pageSize } from '../utils/records';
 
 const leadRepository = new LeadRepository();
 
@@ -36,7 +37,7 @@ export class LeadService {
   async getLeads(user: ITokenPayload, query: any) {
     const filter = this.buildQueryFilter(user, query);
     const page = Math.max(1, parseInt(query.page) || 1);
-    const limit = Math.max(1, parseInt(query.limit) || 10);
+    const limit = pageSize(query.limit, 10);
     const skip = (page - 1) * limit;
 
     const { leads, total } = await leadRepository.findAndCount(filter, skip, limit);
@@ -59,7 +60,7 @@ export class LeadService {
     }
 
     // Role verification
-    if (user.role === 'Sales Executive' && lead.assignedTo?.toString() !== user.id) {
+    if (user.role === 'Sales Executive' && refId(lead.assignedTo) !== user.id) {
       throw new AppError('Forbidden. You do not own this resource.', 403);
     }
 
@@ -67,6 +68,7 @@ export class LeadService {
   }
 
   async createLead(user: ITokenPayload, data: Partial<ILead>) {
+    if (user.role === 'Sales Executive') data = { ...data, assignedTo: new Types.ObjectId(user.id) };
     const lead = await leadRepository.create(data);
 
     if (lead.assignedTo) {
@@ -89,19 +91,20 @@ export class LeadService {
   }
 
   async updateLead(user: ITokenPayload, id: string, updateData: Partial<ILead>) {
+    if (user.role === 'Sales Executive' && updateData.assignedTo && refId(updateData.assignedTo) !== user.id) throw new AppError('You cannot reassign this resource', 403);
     const currentLead = await this.getLead(user, id);
 
-    const oldAssigned = currentLead.assignedTo?.toString();
+    const oldAssigned = refId(currentLead.assignedTo);
     const updatedLead = await leadRepository.update(id, updateData);
 
     if (!updatedLead) {
       throw new AppError('Lead not found', 404);
     }
 
-    const newAssigned = updatedLead.assignedTo?.toString();
+    const newAssigned = refId(updatedLead.assignedTo);
     if (newAssigned && newAssigned !== oldAssigned) {
       await createNotification(
-        updatedLead.assignedTo!,
+        newAssigned,
         'LEAD_ASSIGNED',
         `Lead ${updatedLead.name} has been assigned to you.`
       );

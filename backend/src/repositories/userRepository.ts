@@ -25,6 +25,11 @@ export class UserRepository {
     return User.create(user);
   }
 
+  async rotateRefresh(id: string, previousHash: string, nextHash: string): Promise<IUser | null> {
+    return User.findOneAndUpdate({ _id: id, refreshTokenHash: previousHash },
+      { $set: { refreshTokenHash: nextHash } }, { new: true });
+  }
+
   async update(id: string, updateData: UpdateQuery<IUser>): Promise<IUser | null> {
     return User.findByIdAndUpdate(id, updateData, { new: true });
   }

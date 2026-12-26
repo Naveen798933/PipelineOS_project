@@ -26,7 +26,7 @@ export class TaskRepository {
   }
 
   async update(id: string, updateData: UpdateQuery<ITask>): Promise<ITask | null> {
-    return Task.findByIdAndUpdate(id, updateData, { new: true }).populate('assignedTo', 'name email role');
+    return Task.findByIdAndUpdate(id, updateData, { new: true, runValidators: true }).populate('assignedTo', 'name email role');
   }
 
   async delete(id: string): Promise<ITask | null> {

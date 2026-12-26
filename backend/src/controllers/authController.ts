@@ -14,11 +14,11 @@ const refreshCookieOptions = {
 
 export const signup = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const { name, email, password } = req.body;
-    const result = await authService.signup(name, email, password);
+    const { name, email, password, inviteCode } = req.body;
+    const result = await authService.signup(name, email, password, inviteCode);
     res.status(201).json({
       success: true,
-      message: 'User registered successfully. Verification email sent.',
+      message: 'Workspace account created. You may now sign in.',
       data: result,
     });
   } catch (error) {
@@ -95,7 +95,7 @@ export const refresh = async (req: Request, res: Response, next: NextFunction) =
 
 export const verifyEmail = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const token = req.query.token as string;
+    const token = typeof req.query.token === 'string' ? req.query.token : '';
     const result = await authService.verifyEmail(token);
     res.status(200).json({
       success: true,

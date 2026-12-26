@@ -5,6 +5,7 @@ import { ITokenPayload } from '../utils/token';
 import { logActivity } from './activityService';
 import { createNotification } from './notificationService';
 import { Types } from 'mongoose';
+import { refId, pageSize } from '../utils/records';
 
 const taskRepository = new TaskRepository();
 
@@ -26,7 +27,7 @@ export class TaskService {
     }
 
     const page = Math.max(1, parseInt(query.page) || 1);
-    const limit = Math.max(1, parseInt(query.limit) || 100);
+    const limit = pageSize(query.limit, 100);
     const skip = (page - 1) * limit;
 
     const { tasks, total } = await taskRepository.findAndCount(filter, skip, limit);
@@ -48,7 +49,7 @@ export class TaskService {
       throw new AppError('Task not found', 404);
     }
 
-    if (user.role === 'Sales Executive' && task.assignedTo._id.toString() !== user.id) {
+    if (user.role === 'Sales Executive' && refId(task.assignedTo) !== user.id) {
       throw new AppError('Forbidden. You do not own this resource.', 403);
     }
 
@@ -56,6 +57,7 @@ export class TaskService {
   }
 
   async createTask(user: ITokenPayload, data: Partial<ITask>) {
+    if (user.role === 'Sales Executive') data = { ...data, assignedTo: new Types.ObjectId(user.id) };
     const task = await taskRepository.create(data);
 
     await createNotification(
@@ -76,6 +78,7 @@ export class TaskService {
   }
 
   async updateTask(user: ITokenPayload, id: string, updateData: Partial<ITask>) {
+    if (user.role === 'Sales Executive' && updateData.assignedTo && refId(updateData.assignedTo) !== user.id) throw new AppError('You cannot reassign this resource', 403);
     const task = await this.getTask(user, id);
     const updatedTask = await taskRepository.update(id, updateData);
     if (!updatedTask) {

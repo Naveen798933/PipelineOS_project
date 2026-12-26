@@ -5,6 +5,7 @@ import { ITokenPayload } from '../utils/token';
 import { logActivity } from './activityService';
 import { createNotification } from './notificationService';
 import { Types } from 'mongoose';
+import { refId, pageSize } from '../utils/records';
 
 const meetingRepository = new MeetingRepository();
 
@@ -19,7 +20,7 @@ export class MeetingService {
     }
 
     const page = Math.max(1, parseInt(query.page) || 1);
-    const limit = Math.max(1, parseInt(query.limit) || 100);
+    const limit = pageSize(query.limit, 100);
     const skip = (page - 1) * limit;
 
     const { meetings, total } = await meetingRepository.findAndCount(filter, skip, limit);
@@ -43,7 +44,7 @@ export class MeetingService {
 
     if (
       user.role === 'Sales Executive' &&
-      !meeting.participants.some((p) => p._id.toString() === user.id)
+      !meeting.participants.some((p) => refId(p) === user.id)
     ) {
       throw new AppError('Forbidden. You do not own this resource.', 403);
     }
@@ -52,6 +53,9 @@ export class MeetingService {
   }
 
   async createMeeting(user: ITokenPayload, data: Partial<IMeeting>) {
+    if (user.role === 'Sales Executive' && !data.participants?.some(p => refId(p) === user.id)) {
+      data = { ...data, participants: [...(data.participants || []), new Types.ObjectId(user.id)] };
+    }
     const meeting = await meetingRepository.create(data);
 
     // Notify other participants
@@ -78,6 +82,7 @@ export class MeetingService {
 
   async updateMeeting(user: ITokenPayload, id: string, updateData: Partial<IMeeting>) {
     const meeting = await this.getMeeting(user, id);
+    if (user.role === 'Sales Executive' && updateData.participants && !updateData.participants.some(p => refId(p) === user.id)) throw new AppError('You must remain a meeting participant', 403);
     const updated = await meetingRepository.update(id, updateData);
     if (!updated) {
       throw new AppError('Meeting not found', 404);

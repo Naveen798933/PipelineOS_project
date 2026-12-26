@@ -4,7 +4,9 @@ import { UserRepository } from '../repositories/userRepository';
 import { AppError } from '../middlewares/errorHandler';
 import { generateAccessToken, generateRefreshToken, verifyRefreshToken } from '../utils/token';
 import { logActivity } from './activityService';
-import { logger } from '../utils/logger';
+import { env } from '../config/env';
+import { User } from '../models/User';
+import { sendPasswordReset } from './mailService';
 
 const userRepository = new UserRepository();
 
@@ -13,25 +15,31 @@ const hashToken = (token: string): string => {
 };
 
 export class AuthService {
-  async signup(name: string, email: string, password: string) {
+  async signup(name: string, email: string, password: string, inviteCode?: string) {
+    const matches = (secret?: string) => Boolean(secret && inviteCode && crypto.timingSafeEqual(Buffer.from(hashToken(secret)), Buffer.from(hashToken(inviteCode))));
+    const ownerEmail = env.ADMIN_SETUP_EMAIL?.toLowerCase();
+    const ownerSetup = Boolean(ownerEmail === email.toLowerCase().trim() && matches(env.ADMIN_SETUP_TOKEN));
+    if (env.NODE_ENV === 'production' && ownerEmail === email.toLowerCase().trim() && !ownerSetup) throw new AppError('Owner setup requires the correct invitation', 403);
+    if (ownerSetup && await User.exists({ role: 'Admin' })) {
+      throw new AppError('Owner setup has already been completed', 403);
+    }
+    if (env.NODE_ENV === 'production' && !ownerSetup && !matches(env.WORKSPACE_INVITE_CODE)) {
+      throw new AppError('A valid workspace invitation is required', 403);
+    }
     const existingUser = await userRepository.findByEmail(email);
     if (existingUser) {
       throw new AppError('A user with this email already exists', 400);
     }
 
     const passwordHash = await bcrypt.hash(password, 12);
-    const verificationToken = crypto.randomBytes(32).toString('hex');
 
     const newUser = await userRepository.create({
       name,
       email,
       passwordHash,
-      role: 'Sales Executive',
+      role: ownerSetup ? 'Admin' : 'Sales Executive',
       isVerified: false,
-      verificationToken,
     });
-
-    logger.info(`[MOCK EMAIL] Verification link for ${email}: http://localhost:5000/api/auth/verify?token=${verificationToken}`);
 
     await logActivity(
       newUser._id.toString(),
@@ -114,18 +122,15 @@ export class AuthService {
       const hashedCurrent = hashToken(refreshToken);
 
       if (user.refreshTokenHash !== hashedCurrent) {
-        await userRepository.update(user._id.toString(), { $unset: { refreshTokenHash: 1 } });
-        logger.warn(`Security Warning: Refresh token reuse detected for user ID ${user._id}`);
-        throw new AppError('Unauthorized - Reuse detected', 401);
+        throw new AppError('Unauthorized', 401);
       }
 
       const newAccessToken = generateAccessToken({ id: user._id.toString(), role: user.role });
       const newRefreshToken = generateRefreshToken({ id: user._id.toString(), role: user.role });
       const hashedNewRefresh = hashToken(newRefreshToken);
 
-      await userRepository.update(user._id.toString(), {
-        refreshTokenHash: hashedNewRefresh,
-      });
+      const rotated = await userRepository.rotateRefresh(user._id.toString(), hashedCurrent, hashedNewRefresh);
+      if (!rotated) throw new AppError('Unauthorized', 401);
 
       return {
         accessToken: newAccessToken,
@@ -138,7 +143,8 @@ export class AuthService {
   }
 
   async verifyEmail(token: string) {
-    const user = await userRepository.findByVerificationToken(token);
+    if (typeof token !== 'string' || !/^[a-f0-9]{64}$/.test(token)) throw new AppError('Invalid verification token', 400);
+    const user = await userRepository.findByVerificationToken(hashToken(token));
     if (!user) {
       throw new AppError('Invalid or expired email verification token', 400);
     }
@@ -160,36 +166,43 @@ export class AuthService {
   }
 
   async forgotPassword(email: string) {
-    const user = await userRepository.findByEmail(email);
-    if (!user) {
-      return { message: 'If the email exists, a reset link has been logged' };
+    if (!env.RESEND_API_KEY || !env.EMAIL_FROM) {
+      throw new AppError('Password recovery is not configured. Contact your workspace administrator.', 503);
     }
-
+    const message = 'If the account exists, a password reset link has been sent';
+    const user = await userRepository.findByEmail(email);
+    if (!user) return { message };
     const resetToken = crypto.randomBytes(32).toString('hex');
-    const resetExpires = new Date(Date.now() + 3600000); // 1 hour
-
     await userRepository.update(user._id.toString(), {
-      resetPasswordToken: resetToken,
-      resetPasswordExpires: resetExpires,
+      resetPasswordToken: hashToken(resetToken),
+      resetPasswordExpires: new Date(Date.now() + 3600000),
     });
-
-    logger.info(`[MOCK EMAIL] Password Reset URL: http://localhost:5173/reset-password?token=${resetToken}`);
-
-    return { message: 'If the email exists, a reset link has been logged' };
+    try {
+      await sendPasswordReset(user.email, resetToken);
+    } catch {
+      await User.updateOne({ _id: user._id, resetPasswordToken: hashToken(resetToken) },
+        { $unset: { resetPasswordToken: 1, resetPasswordExpires: 1 } });
+      throw new AppError('Unable to send password recovery email. Try again later.', 503);
+    }
+    return { message };
   }
 
   async resetPassword(token: string, password: string) {
-    const user = await userRepository.findByResetToken(token);
+    if (!/^[a-f0-9]{64}$/.test(token)) throw new AppError('Invalid or expired reset token', 400);
+    const tokenHash = hashToken(token);
+    const user = await userRepository.findByResetToken(tokenHash);
     if (!user) {
       throw new AppError('Invalid or expired reset token', 400);
     }
 
     const passwordHash = await bcrypt.hash(password, 12);
 
-    await userRepository.update(user._id.toString(), {
-      passwordHash,
-      $unset: { resetPasswordToken: 1, resetPasswordExpires: 1 },
-    });
+    const updated = await User.findOneAndUpdate(
+      { _id: user._id, resetPasswordToken: tokenHash, resetPasswordExpires: { $gt: new Date() } },
+      { $set: { passwordHash }, $unset: { resetPasswordToken: 1, resetPasswordExpires: 1, refreshTokenHash: 1 } },
+      { new: true }
+    );
+    if (!updated) throw new AppError('Invalid or expired reset token', 400);
 
     await logActivity(
       user._id.toString(),

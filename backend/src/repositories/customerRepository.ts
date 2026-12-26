@@ -26,7 +26,7 @@ export class CustomerRepository {
   }
 
   async update(id: string, updateData: UpdateQuery<ICustomer>): Promise<ICustomer | null> {
-    return Customer.findByIdAndUpdate(id, updateData, { new: true }).populate('assignedTo', 'name email role');
+    return Customer.findByIdAndUpdate(id, updateData, { new: true, runValidators: true }).populate('assignedTo', 'name email role');
   }
 
   async delete(id: string): Promise<ICustomer | null> {
@@ -37,7 +37,7 @@ export class CustomerRepository {
     return Customer.findByIdAndUpdate(
       id,
       { $push: { activityTimeline: activity } },
-      { new: true }
+      { new: true, runValidators: true }
     );
   }
 }

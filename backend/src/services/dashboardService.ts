@@ -36,6 +36,7 @@ export class DashboardService {
           _id: '$stage',
           count: { $sum: 1 },
           totalValue: { $sum: '$value' },
+          weightedValue: { $sum: { $multiply: ['$value', { $divide: ['$probability', 100] }] } },
         },
       },
     ]);
@@ -56,11 +57,7 @@ export class DashboardService {
       } else if (stage === 'Lost') {
         dealsLost += count;
       } else {
-        let prob = 0.1;
-        if (stage === 'Qualified') prob = 0.3;
-        else if (stage === 'Proposal') prob = 0.6;
-        else if (stage === 'Negotiation') prob = 0.8;
-        weightedPipelineValue += value * prob;
+        weightedPipelineValue += item.weightedValue || 0;
       }
 
       return { stage, value, count };

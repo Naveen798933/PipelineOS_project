@@ -1,4 +1,5 @@
 import express from 'express';
+import mongoose from 'mongoose';
 import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
@@ -41,20 +42,30 @@ app.use(mongoSanitize());
 
 // Request logging (Morgan routed through Winston)
 app.use(
-  morgan(env.NODE_ENV === 'production' ? 'combined' : 'dev', {
+  morgan(':method :status :response-time ms', {
     stream: { write: (message) => logger.http(message.trim()) },
   })
 );
 
 // Health Check
-app.get('/health', (req, res) => {
-  res.status(200).json({ status: 'ok', timestamp: new Date() });
-});
+const health = async (_req: express.Request, res: express.Response) => {
+  try {
+    if (mongoose.connection.readyState !== 1 || !mongoose.connection.db) throw Error('Database unavailable');
+    await mongoose.connection.db.admin().ping();
+    res.status(200).json({ status: 'ok', database: 'connected', timestamp: new Date() });
+  } catch {
+    res.status(503).json({ status: 'unavailable', database: 'disconnected' });
+  }
+};
+app.get('/health', health);
+app.get('/api/health', health);
 
 // API Rate Limiting
 app.use('/api', apiLimiter);
 app.use('/api/auth/login', authLimiter);
 app.use('/api/auth/signup', authLimiter);
+app.use('/api/auth/forgot-password', authLimiter);
+app.use('/api/auth/reset-password', authLimiter);
 
 // API Routes
 app.use('/api/auth', authRoutes);
@@ -73,7 +84,7 @@ app.use('/api/users', userRoutes);
 app.use((req, res, next) => {
   res.status(404).json({
     success: false,
-    message: `Resource not found: ${req.method} ${req.originalUrl}`,
+    message: `Resource not found: ${req.method} ${req.path}`,
   });
 });
 

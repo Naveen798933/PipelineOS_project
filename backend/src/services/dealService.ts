@@ -6,6 +6,7 @@ import { ITokenPayload } from '../utils/token';
 import { logActivity } from './activityService';
 import { createNotification } from './notificationService';
 import { Types } from 'mongoose';
+import { refId, pageSize } from '../utils/records';
 import { UserRepository } from '../repositories/userRepository';
 
 const dealRepository = new DealRepository();
@@ -36,7 +37,7 @@ export class DealService {
   async getDeals(user: ITokenPayload, query: any) {
     const filter = this.buildQueryFilter(user, query);
     const page = Math.max(1, parseInt(query.page) || 1);
-    const limit = Math.max(1, parseInt(query.limit) || 100); // Higher limit to fetch pipeline
+    const limit = pageSize(query.limit, 100); // Higher limit to fetch pipeline
     const skip = (page - 1) * limit;
 
     const { deals, total } = await dealRepository.findAndCount(filter, skip, limit);
@@ -58,7 +59,7 @@ export class DealService {
       throw new AppError('Deal not found', 404);
     }
 
-    if (user.role === 'Sales Executive' && deal.assignedTo?.toString() !== user.id) {
+    if (user.role === 'Sales Executive' && refId(deal.assignedTo) !== user.id) {
       throw new AppError('Forbidden. You do not own this resource.', 403);
     }
 
@@ -66,12 +67,14 @@ export class DealService {
   }
 
   async createDeal(user: ITokenPayload, data: Partial<IDeal>) {
+    if (user.role === 'Sales Executive') data = { ...data, assignedTo: new Types.ObjectId(user.id) };
     // Check if customer exists
     const customer = await customerRepository.findById(data.customer!.toString());
     if (!customer) {
       throw new AppError('Linked Customer not found', 400);
     }
 
+    if (user.role === 'Sales Executive' && refId(customer.assignedTo) !== user.id) throw new AppError('Forbidden linked customer', 403);
     const deal = await dealRepository.create(data);
 
     // Update customer timeline
@@ -97,7 +100,13 @@ export class DealService {
   }
 
   async updateDeal(user: ITokenPayload, id: string, updateData: Partial<IDeal>) {
+    if (user.role === 'Sales Executive' && updateData.assignedTo && refId(updateData.assignedTo) !== user.id) throw new AppError('You cannot reassign this resource', 403);
     const currentDeal = await this.getDeal(user, id);
+    if (updateData.customer) {
+      const customer = await customerRepository.findById(refId(updateData.customer));
+      if (!customer) throw new AppError('Linked Customer not found', 400);
+      if (user.role === 'Sales Executive' && refId(customer.assignedTo) !== user.id) throw new AppError('Forbidden linked customer', 403);
+    }
     const oldStage = currentDeal.stage;
 
     const updatedDeal = await dealRepository.update(id, updateData);
@@ -111,7 +120,7 @@ export class DealService {
     // If stage changed, create logs and trigger notifications if Deal is WON
     if (updateData.stage && updateData.stage !== oldStage) {
       // Add timeline activity to Customer
-      await customerRepository.addActivity(updatedDeal.customer._id.toString(), {
+      if (updatedDeal.customer) await customerRepository.addActivity(refId(updatedDeal.customer), {
         action: `Deal "${updatedDeal.title}" stage changed from ${oldStage} to ${updateData.stage}`,
         timestamp: new Date(),
         actorId: new Types.ObjectId(user.id),
@@ -130,7 +139,7 @@ export class DealService {
       if (updateData.stage === 'Won') {
         if (updatedDeal.assignedTo) {
           await createNotification(
-            updatedDeal.assignedTo,
+            refId(updatedDeal.assignedTo),
             'DEAL_WON',
             `Congratulations! Deal "${updatedDeal.title}" has been closed as WON!`
           );
@@ -156,7 +165,7 @@ export class DealService {
     const currentUserRecord = await userRepository.findById(user.id);
     const actorName = currentUserRecord?.name || 'System';
 
-    await customerRepository.addActivity(deal.customer.toString(), {
+    if (deal.customer) await customerRepository.addActivity(refId(deal.customer), {
       action: `Deal "${deal.title}" deleted`,
       timestamp: new Date(),
       actorId: new Types.ObjectId(user.id),

@@ -26,7 +26,7 @@ export class LeadRepository {
   }
 
   async update(id: string, updateData: UpdateQuery<ILead>): Promise<ILead | null> {
-    return Lead.findByIdAndUpdate(id, updateData, { new: true }).populate('assignedTo', 'name email role');
+    return Lead.findByIdAndUpdate(id, updateData, { new: true, runValidators: true }).populate('assignedTo', 'name email role');
   }
 
   async delete(id: string): Promise<ILead | null> {
@@ -37,7 +37,7 @@ export class LeadRepository {
     return Lead.findByIdAndUpdate(
       id,
       { $push: { notes: note } },
-      { new: true }
+      { new: true, runValidators: true }
     ).populate('assignedTo', 'name email role');
   }
 }

@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { api, setAccessToken } from '../services/api';
+import { api, setAccessToken, refreshAccessToken } from '../services/api';
+import { useQueryClient } from '@tanstack/react-query';
 
 export interface User {
   id: string;
@@ -13,7 +14,7 @@ interface AuthContextType {
   user: User | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<User>;
-  signup: (name: string, email: string, password: string) => Promise<void>;
+  signup: (name: string, email: string, password: string, inviteCode: string) => Promise<void>;
   logout: () => Promise<void>;
   forgotPassword: (email: string) => Promise<void>;
   resetPassword: (token: string, password: string) => Promise<void>;
@@ -22,6 +23,7 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const queryClient = useQueryClient();
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -29,9 +31,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     const initAuth = async () => {
       try {
-        const refreshResponse = await api.post('/auth/refresh');
-        const token = refreshResponse.data.data.accessToken;
-        setAccessToken(token);
+        await refreshAccessToken();
 
         const meResponse = await api.get('/auth/me');
         setUser(meResponse.data.data);
@@ -49,13 +49,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const handleUnauthorized = () => {
       setUser(null);
       setAccessToken(null);
+      queryClient.clear();
     };
 
     window.addEventListener('auth:unauthorized', handleUnauthorized);
     return () => {
       window.removeEventListener('auth:unauthorized', handleUnauthorized);
     };
-  }, []);
+  }, [queryClient]);
 
   const login = async (email: string, password: string): Promise<User> => {
     try {
@@ -63,6 +64,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const token = response.data.data.accessToken;
       const loggedUser = response.data.data.user;
 
+      queryClient.clear();
       setAccessToken(token);
       setUser(loggedUser);
       return loggedUser;
@@ -71,9 +73,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const signup = async (name: string, email: string, password: string): Promise<void> => {
+  const signup = async (name: string, email: string, password: string, inviteCode: string): Promise<void> => {
     try {
-      await api.post('/auth/signup', { name, email, password });
+      await api.post('/auth/signup', { name, email, password, inviteCode });
     } catch (error: any) {
       throw error.response?.data?.message || 'Registration failed';
     }
@@ -87,6 +89,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } finally {
       setAccessToken(null);
       setUser(null);
+      queryClient.clear();
     }
   };
 

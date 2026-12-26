@@ -11,13 +11,18 @@ const envSchema = z.object({
   JWT_ACCESS_SECRET: z.string().default('super-secret-access-token-key-change-in-production'),
   JWT_REFRESH_SECRET: z.string().default('super-secret-refresh-token-key-change-in-production'),
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
-  FRONTEND_URL: z.string().default('http://localhost:5173'),
+  FRONTEND_URL: z.string().url().default('http://localhost:5173'),
+  ADMIN_SETUP_EMAIL: z.string().email().optional(),
+  ADMIN_SETUP_TOKEN: z.string().min(32).optional(),
+  WORKSPACE_INVITE_CODE: z.string().min(32).optional(),
+  RESEND_API_KEY: z.string().optional(),
+  EMAIL_FROM: z.string().optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);
 
 if (!parsed.success) {
-  console.error('Invalid environment variables:', parsed.error.format());
+  console.error('Invalid environment variable keys:', parsed.error.issues.map(issue => issue.path.join('.')).join(', '));
   process.exit(1);
 }
 

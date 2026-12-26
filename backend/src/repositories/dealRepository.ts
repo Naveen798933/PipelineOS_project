@@ -29,7 +29,7 @@ export class DealRepository {
   }
 
   async update(id: string, updateData: UpdateQuery<IDeal>): Promise<IDeal | null> {
-    return Deal.findByIdAndUpdate(id, updateData, { new: true })
+    return Deal.findByIdAndUpdate(id, updateData, { new: true, runValidators: true })
       .populate('customer', 'company contacts')
       .populate('assignedTo', 'name email role');
   }

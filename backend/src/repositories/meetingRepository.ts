@@ -26,7 +26,7 @@ export class MeetingRepository {
   }
 
   async update(id: string, updateData: UpdateQuery<IMeeting>): Promise<IMeeting | null> {
-    return Meeting.findByIdAndUpdate(id, updateData, { new: true }).populate('participants', 'name email role');
+    return Meeting.findByIdAndUpdate(id, updateData, { new: true, runValidators: true }).populate('participants', 'name email role');
   }
 
   async delete(id: string): Promise<IMeeting | null> {

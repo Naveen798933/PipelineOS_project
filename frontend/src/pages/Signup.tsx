@@ -8,6 +8,7 @@ export const Signup: React.FC = () => {
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [inviteCode, setInviteCode] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
@@ -25,7 +26,7 @@ export const Signup: React.FC = () => {
     setLoading(true);
 
     try {
-      await signup(name, email, password);
+      await signup(name, email, password, inviteCode);
       setSuccess(true);
     } catch (err: any) {
       setError(err || 'Registration failed');
@@ -45,7 +46,7 @@ export const Signup: React.FC = () => {
           </div>
           <h2 className="text-2xl font-bold mb-3 text-[var(--text-main)]">Registration Successful</h2>
           <p className="text-sm text-[var(--text-soft)] mb-8">
-            Your enterprise account has been created. A verification link has been sent to your email.
+            Your invited workspace account has been created. You can now sign in.
           </p>
           <Link to="/login" className="inline-block w-full py-3 ent-btn-primary">
             Proceed to Login
@@ -68,7 +69,7 @@ export const Signup: React.FC = () => {
           <h1 className="text-2xl font-bold text-[var(--text-main)] text-center">
             Create an Account
           </h1>
-          <p className="text-sm text-[var(--text-soft)] mt-2">Get started with PipelineOS Enterprise</p>
+          <p className="text-sm text-[var(--text-soft)] mt-2">Join your invited PipelineOS workspace</p>
         </div>
 
         {error && (
@@ -96,6 +97,10 @@ export const Signup: React.FC = () => {
             <input type="password" required placeholder="••••••••" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="w-full px-4 py-2.5 ent-input" />
           </div>
 
+          <div>
+            <label className={labelClass}>Workspace invitation code</label>
+            <input type="password" required autoComplete="off" placeholder="Provided by your workspace owner" value={inviteCode} onChange={(e) => setInviteCode(e.target.value)} className="w-full px-4 py-2.5 ent-input" />
+          </div>
           <div className="pt-2">
             <button
               type="submit"
