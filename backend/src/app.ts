@@ -24,6 +24,8 @@ import reportRoutes from './routes/reportRoutes';
 import userRoutes from './routes/userRoutes';
 
 const app = express();
+// Trust only the configured number of reverse-proxy hops (Render ingress: one).
+app.set('trust proxy', env.TRUST_PROXY_HOPS);
 
 // Security Middlewares
 app.use(helmet());

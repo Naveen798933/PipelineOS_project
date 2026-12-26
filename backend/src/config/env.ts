@@ -7,6 +7,7 @@ dotenv.config({ path: path.join(__dirname, '../../.env') });
 
 const envSchema = z.object({
   PORT: z.coerce.number().default(5000),
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(2).default(0),
   MONGODB_URI: z.string().default('mongodb://localhost:27017/pipelineos'),
   JWT_ACCESS_SECRET: z.string().default('super-secret-access-token-key-change-in-production'),
   JWT_REFRESH_SECRET: z.string().default('super-secret-refresh-token-key-change-in-production'),
