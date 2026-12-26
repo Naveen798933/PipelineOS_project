@@ -22,6 +22,7 @@ import dashboardRoutes from './routes/dashboardRoutes';
 import searchRoutes from './routes/searchRoutes';
 import reportRoutes from './routes/reportRoutes';
 import userRoutes from './routes/userRoutes';
+import adminRoutes from './routes/adminRoutes';
 
 const app = express();
 // Trust only the configured number of reverse-proxy hops (Render ingress: one).
@@ -71,6 +72,7 @@ app.use('/api/auth/reset-password', authLimiter);
 
 // API Routes
 app.use('/api/auth', authRoutes);
+app.use('/api/admin', adminRoutes);
 app.use('/api/leads', leadRoutes);
 app.use('/api/customers', customerRoutes);
 app.use('/api/deals', dealRoutes);

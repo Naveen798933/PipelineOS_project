@@ -1,0 +1,3 @@
+# PipelineOS Admin
+
+Separate Vercel static frontend (project root `admin`). Uses same-origin `/api/*` proxy to existing Render backend and MongoDB. Owner activates once with configured email and invitation code; admin login/refresh/logout sessions are isolated from the main CRM sessions. Staff invitations are one-time, email-bound, and expire in 24 hours. No database credentials or admin tokens live in this frontend. Staff cannot access admin routes even with a valid CRM session. CRM record tables are read-only for oversight; manage individual records using the linked CRM workspace. Password recovery uses the existing CRM email provider configuration.

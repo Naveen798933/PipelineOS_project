@@ -10,6 +10,8 @@ export interface IUser extends Document {
   resetPasswordToken?: string;
   resetPasswordExpires?: Date;
   refreshTokenHash?: string;
+  adminRefreshTokenHash?: string;
+  adminRefreshExpires?: Date;
   lastLogin?: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -30,6 +32,8 @@ const UserSchema = new Schema<IUser>(
     resetPasswordToken: { type: String },
     resetPasswordExpires: { type: Date },
     refreshTokenHash: { type: String },
+    adminRefreshTokenHash: { type: String },
+    adminRefreshExpires: { type: Date },
     lastLogin: { type: Date },
   },
   { timestamps: true }

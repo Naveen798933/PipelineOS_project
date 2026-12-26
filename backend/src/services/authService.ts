@@ -6,6 +6,7 @@ import { generateAccessToken, generateRefreshToken, verifyRefreshToken } from '.
 import { logActivity } from './activityService';
 import { env } from '../config/env';
 import { User } from '../models/User';
+import { WorkspaceInvite } from '../models/WorkspaceInvite';
 import { sendPasswordReset } from './mailService';
 
 const userRepository = new UserRepository();
@@ -23,21 +24,26 @@ export class AuthService {
     if (ownerSetup && await User.exists({ role: 'Admin' })) {
       throw new AppError('Owner setup has already been completed', 403);
     }
-    if (env.NODE_ENV === 'production' && !ownerSetup && !matches(env.WORKSPACE_INVITE_CODE)) {
-      throw new AppError('A valid workspace invitation is required', 403);
-    }
     const existingUser = await userRepository.findByEmail(email);
     if (existingUser) {
       throw new AppError('A user with this email already exists', 400);
     }
 
     const passwordHash = await bcrypt.hash(password, 12);
+    let invitedRole: 'Manager' | 'Sales Executive' | 'Viewer' = 'Sales Executive';
+    if (!ownerSetup && !matches(env.WORKSPACE_INVITE_CODE)) {
+      const invitation = inviteCode && await WorkspaceInvite.findOneAndDelete({
+        email: email.toLowerCase().trim(), tokenHash: hashToken(inviteCode), expiresAt: { $gt: new Date() }
+      });
+      if (invitation) invitedRole = invitation.role;
+      else if (env.NODE_ENV === 'production') throw new AppError('A valid workspace invitation is required', 403);
+    }
 
     const newUser = await userRepository.create({
       name,
       email,
       passwordHash,
-      role: ownerSetup ? 'Admin' : 'Sales Executive',
+      role: ownerSetup ? 'Admin' : invitedRole,
       isVerified: false,
     });
 
@@ -199,7 +205,7 @@ export class AuthService {
 
     const updated = await User.findOneAndUpdate(
       { _id: user._id, resetPasswordToken: tokenHash, resetPasswordExpires: { $gt: new Date() } },
-      { $set: { passwordHash }, $unset: { resetPasswordToken: 1, resetPasswordExpires: 1, refreshTokenHash: 1 } },
+      { $set: { passwordHash }, $unset: { resetPasswordToken: 1, resetPasswordExpires: 1, refreshTokenHash: 1, adminRefreshTokenHash: 1, adminRefreshExpires: 1 } },
       { new: true }
     );
     if (!updated) throw new AppError('Invalid or expired reset token', 400);
