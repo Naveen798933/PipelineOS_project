@@ -11,7 +11,7 @@ async function raw(path,{method='GET',body,auth=true}={}){
  const r=await fetch('/api'+path,{method,credentials:'same-origin',cache:'no-store',headers:{...(body?{'Content-Type':'application/json'}:{}),...(auth&&token?{Authorization:'Bearer '+token}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(90000)});
  return r;
 }
-async function decode(r){let j;try{j=await r.json()}catch{throw Error('Server returned an unexpected response ('+r.status+')');}if(!r.ok||j.success===false)throw Error(j.message||'Request failed ('+r.status+')');return j;}
+async function decode(r){let j;try{j=await r.json()}catch{throw Error('Server returned an unexpected response ('+r.status+')');}if(!r.ok||j.success===false){const details=Array.isArray(j.errors)?j.errors.map(e=>e.field+': '+e.message).join(' · '):'';throw Error(details||j.message||'Request failed ('+r.status+')');}return j;}
 async function refresh(){if(!refreshing)refreshing=(async()=>{const r=await raw('/admin/refresh',{method:'POST',auth:false});const j=await decode(r);if(j.data.user.role!=='Admin')throw Error('Administrator session required');token=j.data.accessToken;user=j.data.user;})().finally(()=>refreshing=null);return refreshing;}
 async function request(path,opts={},retry=true){let r=await raw(path,opts);if(r.status===401&&opts.auth!==false&&retry){try{await refresh()}catch{showLogin('Your administrator session has expired. Sign in again.');throw Error('Session expired');}return request(path,opts,false)}return decode(r);}
 function showLogin(text){token=null;user=null;generation++;$('workspace').hidden=true;$('auth').hidden=false;$('content').replaceChildren();if(text)message($('authMessage'),text);}
