@@ -1,0 +1,38 @@
+name: PipelineOS verification
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  crm-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      mongodb:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --eval 'db.adminCommand({ping:1})'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Backend dependencies
+        working-directory: backend
+        run: npm ci
+      - name: Compile and unit test
+        working-directory: backend
+        run: npm test
+      - name: CRM workflow on isolated MongoDB
+        working-directory: backend
+        run: node tests/crm-integration.cjs
+      - name: Frontend build
+        working-directory: frontend
+        run: npm ci && npm run build
