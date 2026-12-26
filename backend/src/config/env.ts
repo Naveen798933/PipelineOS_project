@@ -21,4 +21,20 @@ if (!parsed.success) {
   process.exit(1);
 }
 
+if (parsed.data.NODE_ENV === 'production') {
+  // Do not silently use development credentials when a hosting config is missing.
+  const required = ['MONGODB_URI', 'JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET', 'FRONTEND_URL'] as const;
+  const missing = required.filter((key) => !process.env[key]?.trim());
+  const weakSecrets =
+    parsed.data.JWT_ACCESS_SECRET.length < 32 ||
+    parsed.data.JWT_REFRESH_SECRET.length < 32 ||
+    parsed.data.JWT_ACCESS_SECRET === parsed.data.JWT_REFRESH_SECRET ||
+    parsed.data.JWT_ACCESS_SECRET === 'super-secret-access-token-key-change-in-production' ||
+    parsed.data.JWT_REFRESH_SECRET === 'super-secret-refresh-token-key-change-in-production';
+  if (missing.length || weakSecrets) {
+    console.error('Production configuration missing or unsafe. Required keys:', required.join(', '));
+    process.exit(1);
+  }
+}
+
 export const env = parsed.data;

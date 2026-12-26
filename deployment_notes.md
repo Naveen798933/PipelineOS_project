@@ -19,6 +19,10 @@ This document details the environment variables, builds, and settings needed to 
 
 ## 2. API Backend: Render Deployment
 
+The repository includes a root `Dockerfile` for a Render Docker web service. Use the repository root as Docker build context and `./Dockerfile` as the Dockerfile path. Set the necessary environment variables below in the service dashboard before starting the backend. Production startup rejects missing or weak JWT secrets. No database credentials are included in the Docker image.
+
+Alternatively, use the Node deployment settings below.
+
 1. **Deploy Web Service**:
    - Log in to [Render](https://render.com) and create a new **Web Service**.
    - Connect your GitHub repository.
