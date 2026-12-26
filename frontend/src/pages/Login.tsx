@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { AlertCircle } from 'lucide-react';
+import { DEMO_EMAIL, DEMO_PASSWORD, isDemoEmail, signInDemo } from '../services/demoAccess';
 
 export const Login: React.FC = () => {
   const { login } = useAuth();
@@ -18,6 +19,12 @@ export const Login: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    // Demo sign-in does not call the production authentication API.
+    if (isDemoEmail(email)) {
+      if (!signInDemo(email, password)) return setError('Use the public demo details displayed below.');
+      navigate('/demo', { replace: true });
+      return;
+    }
     setLoading(true);
 
     try {
@@ -31,7 +38,7 @@ export const Login: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[var(--app-bg)] p-4 font-sans">
+    <div className="min-h-screen flex items-center justify-center bg-[var(--app-bg)] p-4 py-8 font-sans">
       
       {/* Background Ornaments */}
       <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-gradient-primary opacity-[0.08] rounded-full blur-3xl pointer-events-none"></div>
@@ -57,9 +64,11 @@ export const Login: React.FC = () => {
 
         <form onSubmit={handleSubmit} className="space-y-5">
           <div>
-            <label className="block text-[13px] font-semibold text-[var(--text-soft)] mb-1.5 tracking-wide">Work Email</label>
+            <label htmlFor="login-email" className="block text-[13px] font-semibold text-[var(--text-soft)] mb-1.5 tracking-wide">Work Email</label>
             <input
+              id="login-email"
               type="email"
+              autoComplete="username"
               required
               placeholder="name@company.com"
               value={email}
@@ -76,7 +85,9 @@ export const Login: React.FC = () => {
               </Link>
             </div>
             <input
+              id="login-password"
               type="password"
+              autoComplete="current-password"
               required
               placeholder="••••••••"
               value={password}
@@ -101,10 +112,18 @@ export const Login: React.FC = () => {
           </div>
         </form>
 
-        <Link to="/demo" className="block text-center mt-5 font-semibold text-[var(--color-primary-500)] hover:underline">Explore read-only demo</Link>
+        <section className="mt-6 rounded-xl border border-blue-500/25 bg-blue-500/5 p-4">
+          <h2 className="font-semibold text-sm text-[var(--text-main)]">Explore the client demo</h2>
+          <p className="text-xs mt-1 text-[var(--text-soft)]">Public sample workspace. No real CRM data or admin access.</p>
+          <dl className="text-xs mt-3 space-y-2">
+            <div><dt className="text-[var(--text-soft)]">Demo email</dt><dd className="font-mono break-all text-[var(--text-main)]">{DEMO_EMAIL}</dd></div>
+            <div><dt className="text-[var(--text-soft)]">Demo password</dt><dd className="font-mono break-all text-[var(--text-main)]">{DEMO_PASSWORD}</dd></div>
+          </dl>
+          <button type="button" className="mt-3 w-full rounded-lg border border-blue-500/40 px-3 py-2 text-sm font-semibold text-[var(--color-primary-500)] hover:bg-blue-500/10" onClick={()=>{setEmail(DEMO_EMAIL);setPassword(DEMO_PASSWORD);setError('');}}>Use demo details</button>
+        </section>
 
         <div className="text-center mt-8 text-sm text-[var(--text-soft)] border-t border-[var(--border-subtle)] pt-6">
-          Don't have an account?{' '}
+          Real workspace access requires administrator approval and a private invitation.{' '}
           <Link to="/signup" className="text-[var(--color-primary-500)] font-semibold hover:underline">
             Request access
           </Link>

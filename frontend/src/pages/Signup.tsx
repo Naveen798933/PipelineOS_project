@@ -69,7 +69,7 @@ export const Signup: React.FC = () => {
           <h1 className="text-2xl font-bold text-[var(--text-main)] text-center">
             Create an Account
           </h1>
-          <p className="text-sm text-[var(--text-soft)] mt-2">Join your invited PipelineOS workspace</p>
+          <p className="text-sm text-[var(--text-soft)] mt-2">Administrator approval and an email-specific invitation code are required.</p>
         </div>
 
         {error && (
@@ -99,7 +99,7 @@ export const Signup: React.FC = () => {
 
           <div>
             <label className={labelClass}>Workspace invitation code</label>
-            <input type="password" required autoComplete="off" placeholder="Provided by your workspace owner" value={inviteCode} onChange={(e) => setInviteCode(e.target.value)} className="w-full px-4 py-2.5 ent-input" />
+            <input type="password" required autoComplete="off" placeholder="Provided privately by your administrator" value={inviteCode} onChange={(e) => setInviteCode(e.target.value)} className="w-full px-4 py-2.5 ent-input" />
           </div>
           <div className="pt-2">
             <button
