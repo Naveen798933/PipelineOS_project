@@ -1,5 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { api, setAccessToken, refreshAccessToken } from '../services/api';
+import { hasDemoSession, isDemoEmail, signInDemo, signOutDemo } from '../services/demoAccess';
+import { DEMO_USER, resetDemoData } from '../services/demoApi';
 import { useQueryClient } from '@tanstack/react-query';
 
 export interface User {
@@ -30,6 +32,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // Silent login on boot
   useEffect(() => {
     const initAuth = async () => {
+      if (hasDemoSession()) { setAccessToken(null); setUser(DEMO_USER); setLoading(false); return; }
       try {
         await refreshAccessToken();
 
@@ -59,6 +62,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [queryClient]);
 
   const login = async (email: string, password: string): Promise<User> => {
+    if (isDemoEmail(email)) {
+      if (!signInDemo(email, password)) throw 'Use the public demo credentials displayed below.';
+      setAccessToken(null); queryClient.clear(); resetDemoData(); setUser(DEMO_USER); return DEMO_USER;
+    }
     try {
       const response = await api.post('/auth/login', { email, password });
       const token = response.data.data.accessToken;
@@ -82,6 +89,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = async (): Promise<void> => {
+    if (hasDemoSession()) { queryClient.clear(); signOutDemo(); resetDemoData(); setAccessToken(null); setUser(null); return; }
     try {
       await api.post('/auth/logout');
     } catch (error) {

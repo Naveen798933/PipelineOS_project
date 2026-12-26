@@ -1,4 +1,6 @@
 import axios from 'axios';
+import { hasDemoSession } from './demoAccess';
+import { demoAdapter } from './demoApi';
 
 const env = (import.meta as any).env;
 const BACKEND_URL = env.DEV ? (env.VITE_API_URL || 'http://localhost:5000/api') : '/api';
@@ -17,6 +19,7 @@ export const setAccessToken = (token: string | null) => { accessToken = token; }
 export const getAccessToken = () => accessToken;
 
 export const refreshAccessToken = (): Promise<string> => {
+  if (hasDemoSession()) return Promise.reject(new Error('Sample session has no production token'));
   if (!refreshPromise) {
     refreshPromise = axios.post(`${BACKEND_URL}/auth/refresh`, {}, { withCredentials: true, timeout: 90000 })
       .then(response => {
@@ -36,13 +39,14 @@ export const refreshAccessToken = (): Promise<string> => {
 };
 
 api.interceptors.request.use(config => {
+  if (hasDemoSession()) { config.adapter = demoAdapter; config.withCredentials = false; config.headers.delete('Authorization'); return config; }
   if (accessToken) config.headers.Authorization = `Bearer ${accessToken}`;
   return config;
-});
+}, undefined, { synchronous: true });
 
 api.interceptors.response.use(response => response, async error => {
   const request = error.config;
-  if (!request || error.response?.status !== 401 || request._retry ||
+  if (hasDemoSession() || !request || error.response?.status !== 401 || request._retry ||
       /\/auth\/(login|signup|refresh|forgot-password|reset-password)(?:$|\?)/.test(request.url || '')) {
     throw error;
   }

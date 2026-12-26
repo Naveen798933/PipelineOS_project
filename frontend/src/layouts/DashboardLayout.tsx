@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
+import { DEMO_EMAIL } from '../services/demoAccess';
+import { CONTACT_ADMIN } from '../services/demoApi';
 import { api } from '../services/api';
 import {
   LayoutDashboard,
@@ -405,6 +407,7 @@ export const DashboardLayout: React.FC = () => {
 
         {/* CONTENT STAGE */}
         <main className="flex-1 overflow-y-auto pr-1">
+          {user?.email === DEMO_EMAIL && <div className="mb-4 rounded-xl border border-blue-500/25 bg-blue-500/5 p-3 text-xs text-[var(--text-soft)]">Public demo account · Sample data only. Changes are temporary. <a href={CONTACT_ADMIN} target="_blank" rel="noreferrer" className="font-semibold text-emerald-600 underline">Contact the administrator on WhatsApp for real workspace access.</a></div>}
           <Outlet />
         </main>
       </div>

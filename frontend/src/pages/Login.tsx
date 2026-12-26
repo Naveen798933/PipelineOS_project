@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { AlertCircle } from 'lucide-react';
-import { DEMO_EMAIL, DEMO_PASSWORD, isDemoEmail, signInDemo } from '../services/demoAccess';
+import { AlertCircle, Copy, MessageCircle } from 'lucide-react';
+import { DEMO_EMAIL, DEMO_PASSWORD } from '../services/demoAccess';
+
+import { CONTACT_ADMIN } from '../services/demoApi';
 
 export const Login: React.FC = () => {
   const { login } = useAuth();
@@ -13,18 +15,14 @@ export const Login: React.FC = () => {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [copied, setCopied] = useState("");
+  const copy = async (value: string, label: string) => { try { await navigator.clipboard.writeText(value); setCopied(label); } catch { setCopied("Select and copy manually"); } };
 
   const from = location.state?.from?.pathname || '/dashboard';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    // Demo sign-in does not call the production authentication API.
-    if (isDemoEmail(email)) {
-      if (!signInDemo(email, password)) return setError('Use the public demo details displayed below.');
-      navigate('/demo', { replace: true });
-      return;
-    }
     setLoading(true);
 
     try {
@@ -79,7 +77,7 @@ export const Login: React.FC = () => {
 
           <div>
             <div className="flex justify-between items-center mb-1.5">
-              <label className="block text-[13px] font-semibold text-[var(--text-soft)] tracking-wide">Password</label>
+              <label htmlFor="login-password" className="block text-[13px] font-semibold text-[var(--text-soft)] tracking-wide">Password</label>
               <Link to="/forgot-password" className="text-xs text-[var(--color-primary-500)] font-medium hover:underline">
                 Forgot password?
               </Link>
@@ -113,13 +111,13 @@ export const Login: React.FC = () => {
         </form>
 
         <section className="mt-6 rounded-xl border border-blue-500/25 bg-blue-500/5 p-4">
-          <h2 className="font-semibold text-sm text-[var(--text-main)]">Explore the client demo</h2>
-          <p className="text-xs mt-1 text-[var(--text-soft)]">Public sample workspace. No real CRM data or admin access.</p>
+          <h2 className="font-semibold text-sm text-[var(--text-main)]">Explore PipelineOS</h2>
+          <p className="text-xs mt-1 text-[var(--text-soft)]">Sign in with these demo credentials to explore the client workspace with sample data.</p>
           <dl className="text-xs mt-3 space-y-2">
-            <div><dt className="text-[var(--text-soft)]">Demo email</dt><dd className="font-mono break-all text-[var(--text-main)]">{DEMO_EMAIL}</dd></div>
-            <div><dt className="text-[var(--text-soft)]">Demo password</dt><dd className="font-mono break-all text-[var(--text-main)]">{DEMO_PASSWORD}</dd></div>
+            {[['Demo email',DEMO_EMAIL],['Demo password',DEMO_PASSWORD]].map(([label,value])=><div key={label}><dt className="text-[var(--text-soft)]">{label}</dt><dd className="flex items-center justify-between gap-2"><span className="font-mono break-all text-[var(--text-main)]">{value}</span><button type="button" aria-label={'Copy '+label} onClick={()=>copy(value,label)} className="shrink-0 flex items-center gap-1 rounded border border-blue-500/30 px-2 py-1"><Copy size={12}/>{copied===label?'Copied':'Copy'}</button></dd></div>)}
           </dl>
-          <button type="button" className="mt-3 w-full rounded-lg border border-blue-500/40 px-3 py-2 text-sm font-semibold text-[var(--color-primary-500)] hover:bg-blue-500/10" onClick={()=>{setEmail(DEMO_EMAIL);setPassword(DEMO_PASSWORD);setError('');}}>Use demo details</button>
+          <button type="button" className="mt-3 w-full rounded-lg border border-blue-500/40 px-3 py-2 text-sm font-semibold text-[var(--color-primary-500)]" onClick={()=>{setEmail(DEMO_EMAIL);setPassword(DEMO_PASSWORD);setError('');}}>Use demo details</button>
+          <a href={CONTACT_ADMIN} target="_blank" rel="noreferrer" className="mt-3 flex items-center gap-2 text-xs font-semibold text-emerald-600"><MessageCircle size={18}/> Interested in a real workspace? Contact the administrator on WhatsApp.</a>
         </section>
 
         <div className="text-center mt-8 text-sm text-[var(--text-soft)] border-t border-[var(--border-subtle)] pt-6">
