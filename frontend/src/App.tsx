@@ -12,6 +12,7 @@ import { DashboardLayout } from './layouts/DashboardLayout';
 
 // Pages
 import { Login } from './pages/Login';
+import { Demo } from './pages/Demo';
 import { Signup } from './pages/Signup';
 import { ForgotPassword } from './pages/ForgotPassword';
 import { ResetPassword } from './pages/ResetPassword';
@@ -40,6 +41,7 @@ const App: React.FC = () => {
           <BrowserRouter>
             <Routes>
               {/* Public Routes */}
+              <Route path="/demo" element={<Demo />} />
               <Route
                 path="/login"
                 element={

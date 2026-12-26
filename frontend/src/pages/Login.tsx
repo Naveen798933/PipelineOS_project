@@ -101,6 +101,8 @@ export const Login: React.FC = () => {
           </div>
         </form>
 
+        <Link to="/demo" className="block text-center mt-5 font-semibold text-[var(--color-primary-500)] hover:underline">Explore read-only demo</Link>
+
         <div className="text-center mt-8 text-sm text-[var(--text-soft)] border-t border-[var(--border-subtle)] pt-6">
           Don't have an account?{' '}
           <Link to="/signup" className="text-[var(--color-primary-500)] font-semibold hover:underline">
